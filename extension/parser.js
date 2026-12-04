@@ -1,11 +1,12 @@
 const hosts=["drive.google.com","docs.google.com","dropbox.com","dropboxusercontent.com","1drv.ms","onedrive.live.com","sharepoint.com","we.tl","wetransfer.com","swisstransfer.com","transfernow.net","mega.nz","mega.co.nz","mediafire.com","uschovna.cz","uloz.to","ulozto.cz","stiahni.to","sendspace.com","filemail.com","pixeldrain.com","gofile.io","webshare.cz","fastshare.cz","fastshare.cloud","sdilej.cz","datoid.cz","datoid.sk","prehraj.to","turbobit.net","rapidgator.net","nitroflare.com","katfile.com","filefactory.com","uploadgig.com","1fichier.com","4shared.com","krakenfiles.com","workupload.com","sendgb.com","fromsmash.com","terabox.com","easyupload.io","transfer.it","wormhole.app","pcloud.com","u.pcloud.link","box.com","send.tresorit.com","k00.fr","files.fm","filetransfer.io","uploadnow.io"];
 const matches=(h,d)=>h===d||h.endsWith("."+d);
+const navigation=/^\/(?:about|help|support|pricing|features|blog|legal|account|settings|signup|register|home|search|contact|faq|careers|business|enterprise|download)(?:\/)?$/i;
 export function classify(url,rules={},label=""){
  const u=new URL(url),h=u.hostname.toLowerCase(),p=u.pathname;
  if((rules.block||[]).some(d=>matches(h,d)))return null;
  if((rules.allow||[]).some(d=>matches(h,d)))return "Share";
  if(/\/(?:unsubscribe|privacy|terms|logout|login|signin|tracking)(?:\/|$)/i.test(p)||["facebook.com","instagram.com","linkedin.com","twitter.com","x.com"].some(d=>matches(h,d)))return null;
- if(/\.(?:zip|rar|7z|tar|gz|pdf|psd|ai|eps|svg|tiff?|jpe?g|png|mp4|mov|docx?|xlsx?|pptx?|indd|iso|webp|wav|flac|mp3|r\d\d|\d{3})$/i.test(p))return "File";
+ if(/\.(?:zip|rar|7z|tar|gz|bz2|xz|zst|dat|bin|dmg|msi|exe|apk|epub|mobi|pdf|psd|ai|eps|svg|tiff?|jpe?g|png|mp4|mov|docx?|xlsx?|pptx?|indd|iso|webp|wav|flac|mp3|r\d\d|\d{3})$/i.test(p))return "File";
  // Hash-routed shares must be checked before homepage filtering.
  if(matches(h,"webshare.cz"))return /^\/(?:file\/[^/]+)|^\/(?:#\/)?file\/[^/]+/i.test(p+u.hash)?"Share":"Unknown";
  if(matches(h,"mega.nz")||matches(h,"mega.co.nz"))return /^\/(?:file|folder)\/[^/]+/i.test(p)||/^#(?:!|F!)/i.test(u.hash)?"Share":"Unknown";
@@ -15,7 +16,11 @@ export function classify(url,rules={},label=""){
   const explicit=/\/(?:share|shares|download|downloads|file|files|transfer|folder|folders|public|s|d|f)\/[^/?#]+/i.test(route);
   const query=[...u.searchParams.keys()].some(k=>/^(?:download|file_id|fileid|shareid|share_id|transferid)$/i.test(k));
   const named=/(?:\bdownload\b|\bstiahnuť\b|\bstáhnout\b|\bpodklady\b|\bprevziať\b|\bstahovanie\b)/iu.test(label);
-  return explicit||query||named?"Candidate":"Unknown";
+  const catalog=(rules.jdHosts||[]).some(d=>matches(h,d));
+  const nontrivial=p!=="/"||!!u.search||!!u.hash;
+  const token=p.split("/").filter(Boolean).some(seg=>/^[a-z0-9_-]{8,}$/i.test(seg)&&/[a-z]/i.test(seg)&&/\d/.test(seg));
+  const keyQuery=[...u.searchParams.keys()].some(k=>/^(?:id|key|token|code|hash|dl|download|share|file|f|t)$/i.test(k));
+  return explicit||query||named||(!navigation.test(p)&&nontrivial&&(catalog||token||keyQuery||/^(?:#\/|#!)/.test(u.hash)))?"Candidate":"Unknown";
  }
  if((p==="/"&&!u.hash&&!u.search)||/^(?:\/)(?:about|help|support|pricing|features|blog|legal|account|settings|signup|register|home|search|contact|faq|careers|business|enterprise|download)(?:\/)?$/i.test(p))return "Unknown";
  if(h==="drive.google.com"&&!/^\/(?:file\/d\/[^/]+|drive\/(?:u\/\d+\/)?folders\/[^/]+|open|uc)(?:\/|$)/i.test(p))return "Unknown";
@@ -23,10 +28,21 @@ export function classify(url,rules={},label=""){
  if(matches(h,"dropbox.com")&&!/^\/(?:s|sh|scl|t|transfer)\//i.test(p))return "Unknown";
  return "Share";
 }
+function unwrap(url){
+ let u=new URL(url);
+ for(let i=0;i<3;i++){
+  const h=u.hostname.toLowerCase();
+  const key=matches(h,"safelinks.protection.outlook.com")?"url":h==="www.google.com"&&u.pathname==="/url"?"q":null;
+  if(!key)break;
+  const v=u.searchParams.get(key);if(!v||!/^https?:\/\//i.test(v))break;
+  try{const next=new URL(v);if(next.username||next.password)break;u=next;}catch{break;}
+ }
+ return u.href;
+}
 function clean(raw){
  let s=String(raw).trim();
  if(!/^https?:\/\//i.test(s))s="https://"+s;
- try{const u=new URL(s);if(!["http:","https:"].includes(u.protocol)||!u.hostname.includes(".")||u.username||u.password)return null;return u.href;}catch{return null;}
+ try{const u=new URL(s);if(!["http:","https:"].includes(u.protocol)||!u.hostname.includes(".")||u.username||u.password)return null;return unwrap(u.href);}catch{return null;}
 }
 export function parse(input,rules={}){
  const links=new Map(),passwords=[];
@@ -35,14 +51,14 @@ export function parse(input,rules={}){
   const url=clean(raw);if(!url)return;
   const type=classify(url,rules,label);if(!type)return;
   if(!links.has(url)){if(links.size>=3000){if(type==="Unknown")return;const old=[...links].find(([,v])=>v.type==="Unknown");if(!old)return;links.delete(old[0]);}links.set(url,{url,type,label:String(label).slice(0,200),line});}
-  else if(links.get(url).line<0&&line>=0)links.get(url).line=line;
+  else {const prev=links.get(url);if(prev.line<0&&line>=0)prev.line=line;if(prev.type==="Unknown"&&type!=="Unknown"){prev.type=type;if(label)prev.label=String(label).slice(0,200);}}
  }
  for(const a of (input.anchors||[]).slice(0,3000)){
   if(/^https?:\/\//i.test(a.url))add(a.url,Number.isInteger(a.line)?a.line:-1,a.label);
  }
  for(let i=0;i<lines.length;i++){
   const line=lines[i];
-  for(const m of line.matchAll(/(?:https?:\/\/|www\.)[^\s<>"'`]+|(?:[a-z0-9-]+\.)+[a-z]{2,}\/[^\s<>"'`]+/gi)){
+  for(const m of line.matchAll(/(?:https?:\/\/|www\.)[^\s<>"'`]+|(?:[a-z0-9-]+\.)+[a-z]{2,}(?:[\/?#][^\s<>"'`]*)/gi)){
    let raw=m[0];
    if(!/^https?:\/\/|^www\./i.test(raw)){
     const u=clean(raw);if(!u)continue;
