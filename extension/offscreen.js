@@ -21,8 +21,8 @@ function payload({text,html}){
  const t=document.createElement("template");t.innerHTML=html.slice(0,500000);
  const anchors=[];const lines=text.split(/\r?\n/);
  for(const a of t.content.querySelectorAll("a[href]")){
-  if(anchors.length>=1500)break;const url=a.getAttribute("href");if(!/^https?:\/\//i.test(url))continue;
-  const label=a.textContent.trim().slice(0,200),hits=label?lines.map((l,i)=>l.includes(label)?i:-1).filter(i=>i>=0):[];
+  if(anchors.length>=3000)break;const url=a.getAttribute("href");if(!/^https?:\/\//i.test(url))continue;
+  const label=(a.textContent||a.getAttribute("aria-label")||a.getAttribute("title")||(a.hasAttribute("download")?"Download":"")).trim().slice(0,200),hits=label?lines.map((l,i)=>l.includes(label)?i:-1).filter(i=>i>=0):[];
   anchors.push({url,label,line:hits.length===1?hits[0]:-1});
  }
  return {text:text.slice(0,250000),anchors};
