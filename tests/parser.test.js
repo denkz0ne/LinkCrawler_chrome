@@ -24,3 +24,8 @@ test("excluded and unsafe URLs",()=>{
 test("unknown password is not exported",()=>{
  const r=parse({text:"https://we.tl/t-a\nheslo: abc"});r.passwords[0].selected=true;assert.equal(buildJobs(r)[0].downloadPassword,undefined);
 });
+
+test("provider navigation stays unselected",()=>{
+ const r=parse({text:"https://drive.google.com/drive/u/0/my-drive\nhttps://drive.google.com/drive/folders/ABC\nhttps://www.dropbox.com/\nhttps://www.dropbox.com/scl/fi/ABC/file?rlkey=x\nhttps://wetransfer.com/about"});
+ assert.deepEqual(r.links.map(l=>l.selected),[false,true,false,true,false]);
+});

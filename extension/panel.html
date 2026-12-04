@@ -1,11 +1,17 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LinkCrawler</title><link rel="stylesheet" href="panel.css"></head>
-<body><header><div class="brand"><strong>LinkCrawler</strong><small>v0.1.0 · local collector</small></div><button id="toggle" class="primary">Start</button></header>
-<section class="controls"><label><input id="web" type="checkbox" checked> Page crawler</label><label><input id="clip" type="checkbox" checked> Clipboard watcher</label><p id="health" class="muted"></p><button id="grant">Allow website access</button></section>
-<div class="stats" id="stats"></div>
-<details><summary>Manual paste</summary><textarea id="paste" rows="4" placeholder="Paste text with links and passwords"></textarea><button id="parse">Collect text</button></details>
-<section><div class="heading"><h2>Links</h2><button id="clear" class="subtle">Clear basket</button></div><input id="search" type="search" placeholder="Filter URLs, service, source"><div class="bar"><button id="all">Select visible</button><button id="none">Unselect visible</button><select id="filter"><option value="all">All</option><option value="selected">Selected</option><option value="unknown">Unknown</option><option value="exported">Exported</option></select></div><div id="links"></div></section>
-<section><div class="heading"><h2>Passwords &amp; PINs</h2><label><input id="reveal" type="checkbox"> Reveal</label></div><p class="muted">Access PINs require explicit selection and a link. Archive passwords can be attached to selected links or copied for manual import into JD2.</p><div id="passwords"></div><button id="copyPasswords">Copy selected archive passwords</button></section>
-<details><summary>Domain rules</summary><label>Always classify as share (one domain per line)<textarea id="allow" rows="3"></textarea></label><label>Ignore domains<textarea id="block" rows="3"></textarea></label><button id="rules">Save rules</button></details>
-<footer><label><input type="checkbox" id="auto"> Start downloads automatically</label><button id="export" class="primary">Export to JD2</button><p class="muted">Folder Watch: Downloads/LinkCrawler. Exported ≠ accepted by JD2.</p><div id="notice" role="status" aria-live="polite"></div></footer>
+<body>
+<header><div class="brand"><div class="mark">LC</div><div><strong>LinkCrawler</strong><small id="status">Collector paused</small></div></div><button id="toggle" class="primary">Start</button></header>
+<main>
+<section class="card controls"><div class="source-row"><label><input id="web" type="checkbox" checked> Web pages</label><label><input id="clip" type="checkbox" checked> Clipboard</label></div><p id="health" class="muted"></p><button id="grant" class="quiet">Website permissions</button></section>
+<div class="stats"><div><strong id="usefulCount">0</strong><small>Useful</small></div><div><strong id="selectedCount">0</strong><small>Selected</small></div><div><strong id="passCount">0</strong><small>Passwords</small></div></div>
+<section class="card"><div class="heading"><h2>Collected links</h2><button id="clear" class="quiet">Clear</button></div>
+<div class="filter-row"><select id="filter" aria-label="Link filter"><option value="useful" selected>Useful links</option><option value="selected">Selected</option><option value="unknown">Other links</option><option value="all">All links</option><option value="exported">Exported</option></select><input id="search" type="search" placeholder="Search links" aria-label="Search links"></div>
+<div class="bar"><button id="all" class="quiet">Select visible</button><button id="none" class="quiet">Deselect</button><small id="shown"></small></div>
+<div id="links"></div></section>
+<details class="card" id="passwordSection"><summary><strong>Passwords &amp; PINs</strong><small id="passwordSummary"></small></summary><div class="detail-body"><label><input id="reveal" type="checkbox"> Reveal passwords</label><p class="muted">Assign access PINs to their links. Archive passwords are passed with jobs.</p><div id="passwords"></div><button id="copyPasswords">Copy selected archive passwords</button></div></details>
+<details class="card"><summary><strong>Manual paste</strong></summary><div class="detail-body"><textarea id="paste" rows="4" placeholder="Paste text containing links and passwords"></textarea><button id="parse">Collect text</button></div></details>
+<details class="card"><summary><strong>Domain rules</strong></summary><div class="detail-body"><label>Always classify as share (one domain per line)<textarea id="allow" rows="3"></textarea></label><label>Ignore domains<textarea id="block" rows="3"></textarea></label><button id="rules">Save rules</button></div></details>
+</main>
+<footer><label><input type="checkbox" id="auto"> Start downloads automatically</label><button id="export" class="primary">Send to JD2</button><p class="muted">Folder Watch · Downloads/LinkCrawler</p><div id="notice" role="status" aria-live="polite"></div><div id="exportStatus" role="status" aria-live="polite"></div></footer>
 <script type="module" src="panel.js"></script></body></html>

@@ -1,11 +1,8 @@
-# LinkCrawler v0.1.0-alpha
+# LinkCrawler v0.1.1-alpha
 
-First testing build. Load the extracted ZIP via Chrome Developer mode > Load unpacked.
+- Fix export: binary MIME, explicit .crawljob filename, saveAs disabled, completed destination validation and persistent export status. Failed exports keep selected links for retry.
+- Redesigned compact side panel: Useful links by default, Other/All/Selected/Exported filters, groups by domain, counters, collapsed password and advanced sections, light/dark theme.
+- Common provider homepages and navigation no longer selected as share links.
+- Regression tests for filename, payload and navigation filtering.
 
-- Session-based web DOM and clipboard collection, shared parser, deduplication and side panel.
-- Bulk selection, password/PIN review, domain rules and local Folder Watch export.
-- Experimental clipboard polling outside Chrome; manual paste fallback.
-- Global JD2 archive password database insertion not implemented; copy archive passwords for manual import. No cloud API.
-- Windows/Chrome and JD2 end-to-end testing pending. Export success only means Chrome wrote the job file.
-
-See extension/INSTALL.md in the repository for JD2 setup. Test with synthetic links and secrets first.
+JD2 import of the previous JSON content after manual renaming was confirmed by the user. The new browser filename behavior still requires live Chrome verification. Chrome download settings or policies may force a dialog. Folder Watch export is not a JD2 acknowledgment. Global password DB insertion remains a manual fallback; no server or cloud API.

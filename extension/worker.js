@@ -1,8 +1,9 @@
 import {parse,buildJobs} from "./parser.js";
+import {jobDownloadOptions,validJobPath} from "./export.js";
 const KEY="basket";
-const fresh=()=>({active:false,web:true,clipboard:true,epoch:0,tab:null,links:[],passwords:[],duplicates:0,clipboardHealth:"Off",webHealth:"Off",rules:{allow:[],block:[]}});
+const fresh=()=>({active:false,web:true,clipboard:true,epoch:0,tab:null,links:[],passwords:[],duplicates:0,exportStatus:null,clipboardHealth:"Off",webHealth:"Off",rules:{allow:[],block:[]}});
 async function load(){return (await chrome.storage.session.get(KEY))[KEY]||fresh();}
-async function save(s){await chrome.storage.session.set({[KEY]:s});await chrome.action.setBadgeText({text:s.active?String(s.links.length||"ON"):""});await chrome.action.setBadgeBackgroundColor({color:"#15803d"});}
+async function save(s){await chrome.storage.session.set({[KEY]:s});await chrome.action.setBadgeText({text:s.active?String(s.links.filter(l=>l.type!=="Unknown"&&!l.exported).length||"ON"):""});await chrome.action.setBadgeBackgroundColor({color:"#15803d"});}
 let queue=Promise.resolve();
 function enqueue(fn){const p=queue.then(fn);queue=p.catch(()=>{});return p;}
 const origin=chrome.runtime.getURL("");
@@ -70,7 +71,7 @@ async function handle(m,sender){
   case "sources":
    s.web=!!m.web;s.clipboard=!!m.clipboard;s.epoch++;await save(s);await syncWeb(s);await syncClip(s);break;
   case "clear":
-   s.links=[];s.passwords=[];s.duplicates=0;break;
+   s.links=[];s.passwords=[];s.duplicates=0;s.exportStatus=null;break;
   case "manual":
    merge(s,parse({text:String(m.text||"")},s.rules),"Manual paste");break;
   case "link":
@@ -92,10 +93,13 @@ async function handle(m,sender){
    if(!jobs.length)throw Error("Select at least one link.");
    const json=JSON.stringify(jobs,null,2);
    if(json.length>500000)throw Error("Batch too large; split the selection.");
-   const id=await chrome.downloads.download({url:"data:application/json;charset=utf-8,"+encodeURIComponent(json),filename:"LinkCrawler/batch-"+Date.now()+".crawljob",saveAs:false,conflictAction:"uniquify"});
-   // Do not mark exported until the browser confirms file completion.
-   await chrome.storage.session.set({["job"+id]:jobs.map(j=>j.text)});
-   const [d]=await chrome.downloads.search({id});if(d?.state==="complete"){markExported(s,jobs.map(j=>j.text));await chrome.storage.session.remove("job"+id);}
+   if(s.exportStatus?.state==="pending")throw Error("A previous export is still pending. Check Chrome downloads.");
+   const id=await chrome.downloads.download(jobDownloadOptions(json));
+   const urls=jobs.map(j=>j.text);
+   s.exportStatus={state:"pending",id,count:urls.length,message:"Writing .crawljob…"};
+   await chrome.storage.session.set({["job"+id]:urls});
+   const [d]=await chrome.downloads.search({id});
+   if(d&&["complete","interrupted"].includes(d.state))await finishExport(s,id,urls,d);
    await save(s);return {id,count:jobs.length};
   }
   default:return;
@@ -103,11 +107,20 @@ async function handle(m,sender){
  await save(s);return s;
 }
 function markExported(s,urls){for(const l of s.links)if(urls.includes(l.url)){l.exported=true;l.selected=false;}}
+async function finishExport(s,id,urls,d){
+ const correct=d?.state==="complete"&&validJobPath(d.filename);
+ if(correct)markExported(s,urls);
+ s.exportStatus={state:correct?"complete":"failed",id,count:urls.length,message:correct?
+   "Job saved to "+d.filename+" — check JD2.":
+   d?.state==="interrupted"?"Export interrupted. Check Chrome downloads; links kept.":
+   "Unexpected destination or extension: "+(d?.filename||"unknown")+". Links kept for retry."};
+ await chrome.storage.session.remove("job"+id);
+}
 chrome.downloads.onChanged.addListener(d=>{
  if(!d.state||!["complete","interrupted"].includes(d.state.current))return;
  enqueue(async()=>{const key="job"+d.id,urls=(await chrome.storage.session.get(key))[key];if(!urls)return;
- if(d.state.current==="complete"){const s=await load();markExported(s,urls);await save(s);}
- await chrome.storage.session.remove(key);
+ const s=await load(),[item]=await chrome.downloads.search({id:d.id});
+ await finishExport(s,d.id,urls,item||{state:d.state.current});await save(s);
  });
 });
 chrome.runtime.onMessage.addListener((m,sender,reply)=>{
