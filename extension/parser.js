@@ -6,7 +6,14 @@ export function classify(url,rules={}){
  if((rules.allow||[]).some(d=>matches(h,d)))return "Share";
  if(/\/(?:unsubscribe|privacy|terms|logout|login|signin|tracking)(?:\/|$)/i.test(p)||["facebook.com","instagram.com","linkedin.com","twitter.com","x.com"].some(d=>matches(h,d)))return null;
  if(/\.(?:zip|rar|7z|tar|gz|pdf|psd|ai|eps|svg|tiff?|jpe?g|png|mp4|mov|docx?|xlsx?|pptx?|indd|iso|webp|wav|flac|mp3|r\d\d|\d{3})$/i.test(p))return "File";
- return hosts.some(d=>matches(h,d))?"Share":"Unknown";
+ // Provider homepages and known account/navigation routes are not shares.
+ if(!hosts.some(d=>matches(h,d)))return "Unknown";
+ if(p==="/"||/^(?:\/)(?:about|help|support|pricing|features|blog|legal|account|settings|signup|register|home|search|contact|faq|careers|business|enterprise|download)(?:\/)?$/i.test(p))return "Unknown";
+ if(h==="drive.google.com"&&!/^\/(?:file\/d\/[^/]+|drive\/(?:u\/\d+\/)?folders\/[^/]+|open|uc)(?:\/|$)/i.test(p))return "Unknown";
+ if(h==="docs.google.com"&&!/^\/(?:document|spreadsheets|presentation|forms|drawings)\/d\//i.test(p))return "Unknown";
+ if(matches(h,"dropbox.com")&&!/^\/(?:s|sh|scl|t|transfer)\//i.test(p))return "Unknown";
+ if(matches(h,"mega.nz")&&!/^\/(?:file|folder)\//i.test(p)&&!/^#!|^#F!/i.test(u.hash))return "Unknown";
+ return "Share";
 }
 function clean(raw){
  let s=String(raw).trim();
