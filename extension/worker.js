@@ -28,7 +28,8 @@ async function syncWeb(s){
   if(!w.focused){s.webHealth="Chrome not focused";return;}
   const [t]=await chrome.tabs.query({active:true,windowId:w.id});
   if(!t?.id||!/^https?:\/\//.test(t.url||"")){s.webHealth="Restricted page";return;}
-  await chrome.scripting.executeScript({target:{tabId:t.id},files:["content.js"]});
+  try{await chrome.scripting.executeScript({target:{tabId:t.id,allFrames:true},files:["content.js"]});}
+  catch{await chrome.scripting.executeScript({target:{tabId:t.id},files:["content.js"]});}
   s.tab=t.id;
   await chrome.tabs.sendMessage(t.id,{type:"start",epoch:s.epoch});
   s.webHealth="Scanning";
@@ -52,7 +53,7 @@ function merge(s,result,source){
   const found=s.links.find(x=>x.url===l.url);
   if(found){if(found.type==="Unknown"&&l.type!=="Unknown"){found.type=l.type;if(l.label)found.label=l.label;}if(!found.sources.includes(source)){found.sources.push(source);if(found.sources.length>10)found.sources.shift();s.duplicates++;}continue;}
   if(s.links.length>=3000&&l.type!=="Unknown"){const i=s.links.findIndex(x=>x.type==="Unknown"&&!x.selected&&!x.exported);if(i>=0)s.links.splice(i,1);}
-  if(s.links.length<3000)s.links.push({...l,sources:[source],exported:false});
+  if(s.links.length<3000)s.links.push({...l,sources:[source],exported:false});else s.limitReached=true;
  }
  for(const p of result.passwords){
   const found=s.passwords.find(x=>x.value===p.value&&x.originalKind===p.kind&&x.source===source&&JSON.stringify(x.originalUrls)===JSON.stringify(p.urls));
@@ -62,7 +63,7 @@ function merge(s,result,source){
 async function handle(m,sender){
  const s=await load();
  if(m.type==="capture"){
-  const web=sender.tab&&sender.frameId===0&&sender.tab.id===s.tab&&s.web;
+  const web=sender.tab&&sender.tab.id===s.tab&&s.web;
   const clip=isOffscreen(sender)&&s.clipboard;
   if(!s.active||m.epoch!==s.epoch||(!web&&!clip))return;
   const source=clip?"Clipboard":(sender.tab.title||"Web").slice(0,120)+" · "+new URL(sender.url).hostname;
@@ -82,7 +83,7 @@ async function handle(m,sender){
   case "sources":
    s.web=!!m.web;s.clipboard=!!m.clipboard;s.epoch++;await save(s);await syncWeb(s);await syncClip(s);break;
   case "clear":
-   s.links=[];s.passwords=[];s.duplicates=0;s.exportStatus=null;break;
+   s.links=[];s.passwords=[];s.duplicates=0;s.limitReached=false;s.exportStatus=null;break;
   case "manual":
    merge(s,parse({text:String(m.text||"")},s.rules),"Manual paste");break;
   case "link":
