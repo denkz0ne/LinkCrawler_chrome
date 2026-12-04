@@ -41,8 +41,9 @@ async function syncClip(s){
 function merge(s,result,source){
  for(const l of result.links){
   const found=s.links.find(x=>x.url===l.url);
-  if(found){if(!found.sources.includes(source)){found.sources.push(source);if(found.sources.length>10)found.sources.shift();s.duplicates++;}continue;}
-  if(s.links.length<2000)s.links.push({...l,sources:[source],exported:false});
+  if(found){if(found.type==="Unknown"&&l.type!=="Unknown"){found.type=l.type;if(l.label)found.label=l.label;}if(!found.sources.includes(source)){found.sources.push(source);if(found.sources.length>10)found.sources.shift();s.duplicates++;}continue;}
+  if(s.links.length>=3000&&l.type!=="Unknown"){const i=s.links.findIndex(x=>x.type==="Unknown"&&!x.selected&&!x.exported);if(i>=0)s.links.splice(i,1);}
+  if(s.links.length<3000)s.links.push({...l,sources:[source],exported:false});
  }
  for(const p of result.passwords){
   const found=s.passwords.find(x=>x.value===p.value&&x.originalKind===p.kind&&x.source===source&&JSON.stringify(x.originalUrls)===JSON.stringify(p.urls));
