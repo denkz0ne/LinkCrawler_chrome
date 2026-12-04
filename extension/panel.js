@@ -13,7 +13,7 @@ function checkbox(checked,fn,label){const c=node("input");c.type="checkbox";c.ch
 function visibleLinks(){
  if(!state)return [];
  const q=$("search").value.toLowerCase(),f=$("filter").value;
- return state.links.filter(l=>(f==="all"||f==="useful"&&l.type!=="Unknown"&&!l.exported||f==="selected"&&l.selected&&!l.exported||f==="unknown"&&l.type==="Unknown"&&!l.exported||f==="exported"&&l.exported)&&[l.url,l.label,l.type,...l.sources].join(" ").toLowerCase().includes(q));
+ return state.links.filter(l=>(f==="all"||f==="useful"&&(l.type!=="Unknown"||q.length>0)&&!l.exported||f==="selected"&&l.selected&&!l.exported||f==="unknown"&&l.type==="Unknown"&&!l.exported||f==="exported"&&l.exported)&&[l.url,l.label,l.type,...l.sources].join(" ").toLowerCase().includes(q));
 }
 function render(){
  if(!state)return;
@@ -24,6 +24,9 @@ function render(){
  $("usefulCount").textContent=useful;$("selectedCount").textContent=selected;$("passCount").textContent=state.passwords.length;
  $("filter").options[0].textContent="Useful ("+useful+")";$("filter").options[1].textContent="Selected ("+selected+")";$("filter").options[2].textContent="Other ("+other+")";$("filter").options[3].textContent="All ("+state.links.length+")";$("filter").options[4].textContent="Exported ("+exported+")";
  $("passwordSummary").textContent=state.passwords.length+" found";
+ $("captureSummary").textContent=state.links.length+" collected · "+other+" other links"+(state.limitReached?" · Session capacity reached; clear or export before continuing.":"");
+ $("catalogStatus").textContent=state.catalogStatus||"Not synced";
+ $("disableCatalog").disabled=!state.catalogEnabled;
  $("exportStatus").textContent=state.exportStatus?.message||"";$("exportStatus").dataset.state=state.exportStatus?.state||"";
  $("export").textContent="Send to JD2 ("+selected+")";$("export").disabled=busy||!selected||state.exportStatus?.state==="pending";
  if(!rulesLoaded){$("allow").value=state.rules.allow.join("\n");$("block").value=state.rules.block.join("\n");rulesLoaded=true;}
@@ -71,6 +74,11 @@ $("search").oninput=render;$("filter").onchange=render;$("reveal").onchange=rend
 $("all").onclick=run(()=>send("bulk",{urls:visibleLinks().map(l=>l.url),selected:true}));
 $("none").onclick=run(()=>send("bulk",{urls:visibleLinks().map(l=>l.url),selected:false}));
 $("rules").onclick=run(async()=>{await send("rules",{allow:$("allow").value.split(/\r?\n/),block:$("block").value.split(/\r?\n/)});notice("Rules saved for future captures.");});
+$("syncCatalog").onclick=run(async()=>{
+ if(!await chrome.permissions.request({origins:["http://127.0.0.1/*"]})){notice("Local API access denied.");return;}
+ await send("syncCatalog");
+});
+$("disableCatalog").onclick=run(()=>send("disableCatalog"));
 $("copyPasswords").onclick=run(async()=>{
  const values=[...new Set(state.passwords.filter(p=>p.selected&&p.kind==="archive").map(p=>p.value))];
  if(!values.length)throw Error("Select archive passwords first.");
