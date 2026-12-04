@@ -1,4 +1,4 @@
-name: Publish v0.1.0-alpha
+name: Publish v0.1.1-alpha
 on:
   push:
     branches: [main]
@@ -7,7 +7,7 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: release-0.1.0-alpha
+  group: release-0.1.1-alpha
   cancel-in-progress: false
 jobs:
   publish:
@@ -34,14 +34,14 @@ jobs:
       - run: npm test
       - run: |
           for f in extension/*.js; do node --check "$f"; done
-          node -e "const m=require('./extension/manifest.json');if(m.version!=='0.1.0')process.exit(1)"
-      - run: cd extension && zip -r ../LinkCrawler-0.1.0-alpha.zip .
+          node -e "const m=require('./extension/manifest.json');if(m.version!=='0.1.1')process.exit(1)"
+      - run: cd extension && zip -r ../LinkCrawler-0.1.1-alpha.zip .
       - name: Publish prerelease
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view v0.1.0-alpha >/dev/null 2>&1; then
+          if gh release view v0.1.1-alpha >/dev/null 2>&1; then
             echo "Release already exists; not overwriting it."
             exit 0
           fi
-          gh release create v0.1.0-alpha LinkCrawler-0.1.0-alpha.zip --target "$(git rev-parse HEAD)" --title "LinkCrawler v0.1.0-alpha" --prerelease --notes-file RELEASE_NOTES.md
+          gh release create v0.1.1-alpha LinkCrawler-0.1.1-alpha.zip --target "$(git rev-parse HEAD)" --title "LinkCrawler v0.1.1-alpha" --prerelease --notes-file RELEASE_NOTES.md
