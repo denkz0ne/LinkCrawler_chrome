@@ -45,3 +45,14 @@ test("known useful links survive noisy batch",()=>{
  const r=parse({anchors,text:"https://webshare.cz/#/file/ABC/ukazka"});
  assert.equal(r.links.length,3000);assert.ok(r.links.some(l=>l.type==="Share"));
 });
+
+test("opaque shares, imported hosts, and contextual hints",()=>{
+ const r=parse({text:"https://fresh.example/A1b2c3d4\nhttps://newhost.example/opaque\nhttps://newhost.example/about\nPodklady: https://unlisted.example/abc\nhttps://unknown.example/?token=ABC\nhttps://unknown.example/contact",anchors:[{url:"https://unlisted.example/abc",label:"Link"}]}, {jdHosts:["newhost.example"]});
+ assert.deepEqual(r.links.map(l=>l.type),["Candidate","Candidate","Candidate","Unknown","Candidate","Unknown"]);
+ assert.ok(r.links.every(l=>!l.selected));
+});
+test("Outlook Safe Links unwrapped without network",()=>{
+ const target="https://webshare.cz/#/file/ABC/ukazka";
+ const r=parse({text:"https://nam01.safelinks.protection.outlook.com/?url="+encodeURIComponent(target)+"&data=synthetic"});
+ assert.equal(r.links[0].url,target);assert.equal(r.links[0].type,"Share");
+});

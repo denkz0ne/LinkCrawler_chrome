@@ -1,4 +1,4 @@
-# LinkCrawler v0.1.2 — alpha
+# LinkCrawler v0.1.3 — alpha
 
 1. Download the repository ZIP and extract it.
 2. Open chrome://extensions, enable Developer mode, click Load unpacked and select the extension directory.
@@ -8,7 +8,11 @@
 
 Folder Watch supports per-job downloadPassword and extractPasswords. This alpha does NOT insert into JD2's global archive password DB; use Copy selected archive passwords and manually paste into JD2's archive password list. No cloud API or background server is used. Chrome export completion is not JD2 acceptance; JD2 moves processed files to added even on some errors. Remove processed crawljob files containing plaintext passwords from the watched folder/added when no longer needed; Chrome download history may also retain export data. Keep Chrome's download location local.
 
-Known alpha limits: top-level active tab only; full visible text snapshot on debounced DOM changes (incremental optimization later); heuristic password association; some links in iframes or inaccessible DOM not collected; clipboard polling can miss rapid changes or fail when unfocused; no live Windows/JD2 integration validation yet. Website rules affect future scans only. Browser restart clears temporary basket. No actual provider download verification. Use synthetic data for smoke tests first.
+Known alpha limits: active tab and accessible frames only; full visible text snapshot on debounced DOM changes (incremental optimization later); heuristic password association; some links in iframes or inaccessible DOM not collected; clipboard polling can miss rapid changes or fail when unfocused; no live Windows/JD2 integration validation yet. Website rules affect future scans only. Browser restart clears temporary basket. No actual provider download verification. Use synthetic data for smoke tests first.
 
 ## Export troubleshooting
-Version 0.1.2 uses binary MIME instead of application/json to avoid the unwanted JSON suffix. A completed export is checked for its actual LinkCrawler/batch-*.crawljob filename. Chrome download policies or other extensions may still force a dialog or rename; disable "Ask where to save each file before downloading" in chrome://settings/downloads if necessary. Check the displayed full destination against the JD2 watched folder. Failed exports remain selected for retry. The Useful filter shows known share/download candidates only; Other links remain accessible.
+Version 0.1.3 uses binary MIME instead of application/json to avoid the unwanted JSON suffix. A completed export is checked for its actual LinkCrawler/batch-*.crawljob filename. Chrome download policies or other extensions may still force a dialog or rename; disable "Ask where to save each file before downloading" in chrome://settings/downloads if necessary. Check the displayed full destination against the JD2 watched folder. Failed exports remain selected for retry. The Useful filter shows known share/download candidates only; Other links remain accessible.
+
+## Optional JD2 detection catalog
+
+If you choose to use JD2's local Deprecated API, enable it in Advanced Settings (search RemoteAPI), keep Localhost Only enabled, restart JD2, and check http://127.0.0.1:3128/help. In LinkCrawler open Detection settings > Sync local JD2. The extension requests only the documented GET /plugins/getAllPluginRegex endpoint and caches domain hints, not Java code or user links. The actual endpoint availability must be verified on your installed build. Once enabled it refreshes on Start; if unavailable it keeps cached domains. Disable sync to remove the cache. Folder Watch export remains independent. A catalog match is a possible download, not proof the URL is supported or online. Unknown links are retained within bounded capture limits and searchable. Capture limit warnings mean some results may be missing.

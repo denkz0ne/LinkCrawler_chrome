@@ -2,7 +2,7 @@
 
 Local Chrome extension for collecting download/share links and archive passwords from web pages and the Windows clipboard, then sending a user-selected batch to JDownloader 2 (JD2).
 
-**Status:** v0.1.2 alpha source available; live Windows/Chrome and JD2 verification pending.
+**Status:** v0.1.3 alpha source available; live Windows/Chrome and JD2 verification pending.
 
 ## Install the alpha
 
@@ -17,6 +17,10 @@ Download the repository ZIP, extract it, then load the `extension/` folder via C
 5. Explicitly send selected links, associated access PINs and archive passwords to JD2. JD2 handles link resolution, downloading and extraction.
 
 No automatic download submission during collection. No server, Docker, external database, AI, telemetry or mandatory cloud service. The browser must remain running for browser-only clipboard monitoring.
+
+## Optional JD2 detection catalog
+
+In Detection settings, choose Sync local JD2 to import host and crawler plugin domains and aliases from the local JD2 API. This is opt-in and refreshes on Start, with a cached fallback. New/uncertain candidates are shown unchecked. Search in Useful also searches hidden candidates. See INSTALL.md for localhost-only setup and limits.
 
 ## Documentation
 

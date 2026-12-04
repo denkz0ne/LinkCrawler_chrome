@@ -1,8 +1,17 @@
-import {parse,buildJobs} from "./parser.js";
+import {fetchCatalog} from "./catalog.js";
+import {parse,classify,buildJobs} from "./parser.js";
 import {jobDownloadOptions,validJobPath} from "./export.js";
 const KEY="basket";
-const fresh=()=>({active:false,web:true,clipboard:true,epoch:0,tab:null,links:[],passwords:[],duplicates:0,exportStatus:null,clipboardHealth:"Off",webHealth:"Off",rules:{allow:[],block:[]}});
+const fresh=()=>({active:false,web:true,clipboard:true,epoch:0,tab:null,links:[],passwords:[],duplicates:0,exportStatus:null,clipboardHealth:"Off",webHealth:"Off",rules:{allow:[],block:[],jdHosts:[]},catalogEnabled:false,catalogStatus:"Not synced"});
 async function load(){return (await chrome.storage.session.get(KEY))[KEY]||fresh();}
+async function refreshCatalog(s){
+ try{
+  const domains=await fetchCatalog();
+  s.rules.jdHosts=domains;s.catalogEnabled=true;s.catalogStatus=domains.length+" JD2 plugin domains · synced";
+  await chrome.storage.local.set({rules:s.rules,catalogEnabled:true});
+  for(const l of s.links){if(l.type==="Unknown"&&classify(l.url,s.rules,l.label)==="Candidate")l.type="Candidate";}
+ }catch{s.catalogStatus=(s.rules.jdHosts?.length||0)+" cached domains · JD2 unavailable";}
+}
 async function save(s){await chrome.storage.session.set({[KEY]:s});await chrome.action.setBadgeText({text:s.active?String(s.links.filter(l=>l.type!=="Unknown"&&!l.exported).length||"ON"):""});await chrome.action.setBadgeBackgroundColor({color:"#15803d"});}
 let queue=Promise.resolve();
 function enqueue(fn){const p=queue.then(fn);queue=p.catch(()=>{});return p;}
@@ -19,7 +28,8 @@ async function syncWeb(s){
   if(!w.focused){s.webHealth="Chrome not focused";return;}
   const [t]=await chrome.tabs.query({active:true,windowId:w.id});
   if(!t?.id||!/^https?:\/\//.test(t.url||"")){s.webHealth="Restricted page";return;}
-  await chrome.scripting.executeScript({target:{tabId:t.id},files:["content.js"]});
+  try{await chrome.scripting.executeScript({target:{tabId:t.id,allFrames:true},files:["content.js"]});}
+  catch{await chrome.scripting.executeScript({target:{tabId:t.id},files:["content.js"]});}
   s.tab=t.id;
   await chrome.tabs.sendMessage(t.id,{type:"start",epoch:s.epoch});
   s.webHealth="Scanning";
@@ -39,11 +49,12 @@ async function syncClip(s){
  }
 }
 function merge(s,result,source){
+ if(result.truncated)s.limitReached=true;
  for(const l of result.links){
   const found=s.links.find(x=>x.url===l.url);
   if(found){if(found.type==="Unknown"&&l.type!=="Unknown"){found.type=l.type;if(l.label)found.label=l.label;}if(!found.sources.includes(source)){found.sources.push(source);if(found.sources.length>10)found.sources.shift();s.duplicates++;}continue;}
   if(s.links.length>=3000&&l.type!=="Unknown"){const i=s.links.findIndex(x=>x.type==="Unknown"&&!x.selected&&!x.exported);if(i>=0)s.links.splice(i,1);}
-  if(s.links.length<3000)s.links.push({...l,sources:[source],exported:false});
+  if(s.links.length<3000)s.links.push({...l,sources:[source],exported:false});else s.limitReached=true;
  }
  for(const p of result.passwords){
   const found=s.passwords.find(x=>x.value===p.value&&x.originalKind===p.kind&&x.source===source&&JSON.stringify(x.originalUrls)===JSON.stringify(p.urls));
@@ -53,7 +64,7 @@ function merge(s,result,source){
 async function handle(m,sender){
  const s=await load();
  if(m.type==="capture"){
-  const web=sender.tab&&sender.frameId===0&&sender.tab.id===s.tab&&s.web;
+  const web=sender.tab&&sender.tab.id===s.tab&&s.web;
   const clip=isOffscreen(sender)&&s.clipboard;
   if(!s.active||m.epoch!==s.epoch||(!web&&!clip))return;
   const source=clip?"Clipboard":(sender.tab.title||"Web").slice(0,120)+" · "+new URL(sender.url).hostname;
@@ -66,13 +77,14 @@ async function handle(m,sender){
  switch(m.type){
   case "get":return s;
   case "start":
+   if(s.catalogEnabled)await refreshCatalog(s);
    s.active=true;s.epoch++;await save(s);await syncWeb(s);await syncClip(s);break;
   case "stop":
    s.active=false;s.epoch++;await save(s);await syncWeb(s);await syncClip(s);break;
   case "sources":
    s.web=!!m.web;s.clipboard=!!m.clipboard;s.epoch++;await save(s);await syncWeb(s);await syncClip(s);break;
   case "clear":
-   s.links=[];s.passwords=[];s.duplicates=0;s.exportStatus=null;break;
+   s.links=[];s.passwords=[];s.duplicates=0;s.limitReached=false;s.exportStatus=null;break;
   case "manual":
    merge(s,parse({text:String(m.text||"")},s.rules),"Manual paste");break;
   case "link":
@@ -86,8 +98,12 @@ async function handle(m,sender){
     if(Array.isArray(m.urls))p.urls=m.urls.filter(u=>s.links.some(l=>l.url===u));
    }}break;
   case "deletePassword":s.passwords=s.passwords.filter(p=>p.id!==m.id);break;
+  case "syncCatalog":
+   s.catalogEnabled=true;await chrome.storage.local.set({catalogEnabled:true});await refreshCatalog(s);break;
+  case "disableCatalog":
+   s.catalogEnabled=false;s.rules.jdHosts=[];s.catalogStatus="Not synced";await chrome.storage.local.set({catalogEnabled:false,rules:s.rules});break;
   case "rules":
-   s.rules={allow:(m.allow||[]).map(x=>String(x).toLowerCase().trim()).filter(Boolean),block:(m.block||[]).map(x=>String(x).toLowerCase().trim()).filter(Boolean)};
+   s.rules={jdHosts:s.rules.jdHosts||[],allow:(m.allow||[]).map(x=>String(x).toLowerCase().trim()).filter(Boolean),block:(m.block||[]).map(x=>String(x).toLowerCase().trim()).filter(Boolean)};
    await chrome.storage.local.set({rules:s.rules});break;
   case "export":{
    const jobs=buildJobs(s,!!m.auto);
@@ -132,5 +148,5 @@ function refresh(){enqueue(async()=>{const s=await load();if(s.active&&s.web){aw
 chrome.tabs.onActivated.addListener(refresh);
 chrome.windows.onFocusChanged.addListener(refresh);
 chrome.tabs.onUpdated.addListener((id,change,tab)=>{if(tab.active&&change.status==="complete")refresh();});
-chrome.runtime.onInstalled.addListener(()=>{chrome.sidePanel.setPanelBehavior({openPanelOnActionClick:true});enqueue(async()=>{const s=fresh();s.rules=(await chrome.storage.local.get("rules")).rules||s.rules;await save(s);});});
-chrome.runtime.onStartup.addListener(()=>enqueue(async()=>{const s=fresh();s.rules=(await chrome.storage.local.get("rules")).rules||s.rules;await save(s);}));
+chrome.runtime.onInstalled.addListener(()=>{chrome.sidePanel.setPanelBehavior({openPanelOnActionClick:true});enqueue(async()=>{const s=fresh();const config=await chrome.storage.local.get(["rules","catalogEnabled"]);s.rules=config.rules||s.rules;s.catalogEnabled=!!config.catalogEnabled;s.catalogStatus=s.rules.jdHosts?.length?s.rules.jdHosts.length+" cached JD2 plugin domains":"Not synced";await save(s);});});
+chrome.runtime.onStartup.addListener(()=>enqueue(async()=>{const s=fresh();const config=await chrome.storage.local.get(["rules","catalogEnabled"]);s.rules=config.rules||s.rules;s.catalogEnabled=!!config.catalogEnabled;s.catalogStatus=s.rules.jdHosts?.length?s.rules.jdHosts.length+" cached JD2 plugin domains":"Not synced";await save(s);}));

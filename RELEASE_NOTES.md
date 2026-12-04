@@ -1,8 +1,8 @@
-# LinkCrawler v0.1.2-alpha
+# LinkCrawler v0.1.3-alpha
 
-- Fix Webshare.cz hash-routed and ordinary file links, legacy MEGA fragment links, broaden recognized hosting domains.
-- Collect bare domain/path links even on unfamiliar hosts; surface plausible share/download routes and download labels as unchecked Possible download candidates in Useful.
-- Collect current page URL, improve DOM scan scheduling on constantly changing pages, and prioritize usable candidates over unknown navigation noise in bounded baskets.
-- Add regression tests for URL variants and large noisy batches.
+- Provider-independent candidate classification: opaque identifiers, query/hash shares, download context and offline Outlook Safe Links decoding.
+- Optional localhost-only JD2 plugin catalog sync via documented /plugins/getAllPluginRegex, domain and literal alias hints, cached fallback and automatic refresh on Start after opt-in. No collected links/passwords sent during sync; no remote Java regex execution.
+- Scan accessible frames and detect downloadable anchors; report bounded capture truncation instead of hiding it. Search also reveals hidden links, with compact useful-first default UI.
+- Regression tests for unknown hosts, redirect decoding, duplicate promotion and mocked catalog import.
 
-Detection is heuristic, not a guarantee of JD2 plugin support. The extension still cannot access inaccessible frames or unopened messages. Browser/JD2 live tests remain pending. Folder Watch export from 0.1.1 is unchanged.
+JD2 catalog endpoint must be tested with the user's local installation; catalog domains are hints, not proof of working downloads. Folder Watch export is unchanged. Closed or inaccessible content and some browser restrictions still limit capture.
