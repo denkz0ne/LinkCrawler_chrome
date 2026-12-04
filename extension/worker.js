@@ -49,6 +49,7 @@ async function syncClip(s){
  }
 }
 function merge(s,result,source){
+ if(result.truncated)s.limitReached=true;
  for(const l of result.links){
   const found=s.links.find(x=>x.url===l.url);
   if(found){if(found.type==="Unknown"&&l.type!=="Unknown"){found.type=l.type;if(l.label)found.label=l.label;}if(!found.sources.includes(source)){found.sources.push(source);if(found.sources.length>10)found.sources.shift();s.duplicates++;}continue;}
