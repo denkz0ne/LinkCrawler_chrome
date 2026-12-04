@@ -1,8 +1,8 @@
-# LinkCrawler v0.1.1-alpha
+# LinkCrawler v0.1.2-alpha
 
-- Fix export: binary MIME, explicit .crawljob filename, saveAs disabled, completed destination validation and persistent export status. Failed exports keep selected links for retry.
-- Redesigned compact side panel: Useful links by default, Other/All/Selected/Exported filters, groups by domain, counters, collapsed password and advanced sections, light/dark theme.
-- Common provider homepages and navigation no longer selected as share links.
-- Regression tests for filename, payload and navigation filtering.
+- Fix Webshare.cz hash-routed and ordinary file links, legacy MEGA fragment links, broaden recognized hosting domains.
+- Collect bare domain/path links even on unfamiliar hosts; surface plausible share/download routes and download labels as unchecked Possible download candidates in Useful.
+- Collect current page URL, improve DOM scan scheduling on constantly changing pages, and prioritize usable candidates over unknown navigation noise in bounded baskets.
+- Add regression tests for URL variants and large noisy batches.
 
-JD2 import of the previous JSON content after manual renaming was confirmed by the user. The new browser filename behavior still requires live Chrome verification. Chrome download settings or policies may force a dialog. Folder Watch export is not a JD2 acknowledgment. Global password DB insertion remains a manual fallback; no server or cloud API.
+Detection is heuristic, not a guarantee of JD2 plugin support. The extension still cannot access inaccessible frames or unopened messages. Browser/JD2 live tests remain pending. Folder Watch export from 0.1.1 is unchanged.
