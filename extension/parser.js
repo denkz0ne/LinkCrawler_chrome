@@ -1,0 +1,64 @@
+const hosts=["drive.google.com","docs.google.com","dropbox.com","dropboxusercontent.com","1drv.ms","onedrive.live.com","sharepoint.com","we.tl","wetransfer.com","swisstransfer.com","transfernow.net","mega.nz","mega.co.nz","mediafire.com","uschovna.cz","uloz.to","ulozto.cz","stiahni.to","sendspace.com","filemail.com","pixeldrain.com","gofile.io"];
+const matches=(h,d)=>h===d||h.endsWith("."+d);
+export function classify(url,rules={}){
+ const u=new URL(url),h=u.hostname.toLowerCase(),p=u.pathname;
+ if((rules.block||[]).some(d=>matches(h,d)))return null;
+ if((rules.allow||[]).some(d=>matches(h,d)))return "Share";
+ if(/\/(?:unsubscribe|privacy|terms|logout|login|signin|tracking)(?:\/|$)/i.test(p)||["facebook.com","instagram.com","linkedin.com","twitter.com","x.com"].some(d=>matches(h,d)))return null;
+ if(/\.(?:zip|rar|7z|tar|gz|pdf|psd|ai|eps|svg|tiff?|jpe?g|png|mp4|mov|docx?|xlsx?|pptx?|indd|iso|webp|wav|flac|mp3|r\d\d|\d{3})$/i.test(p))return "File";
+ return hosts.some(d=>matches(h,d))?"Share":"Unknown";
+}
+function clean(raw){
+ let s=String(raw).trim();
+ if(!/^https?:\/\//i.test(s))s="https://"+s;
+ try{const u=new URL(s);if(!["http:","https:"].includes(u.protocol)||!u.hostname.includes(".")||u.username||u.password)return null;return u.href;}catch{return null;}
+}
+export function parse(input,rules={}){
+ const links=new Map(),passwords=[];
+ const lines=String(input.text||"").slice(0,250000).split(/\r?\n/);
+ function add(raw,line,label=""){
+  const url=clean(raw);if(!url||links.size>=1500)return;
+  const type=classify(url,rules);if(!type)return;
+  if(!links.has(url))links.set(url,{url,type,label:String(label).slice(0,200),line});
+  else if(links.get(url).line<0&&line>=0)links.get(url).line=line;
+ }
+ for(const a of (input.anchors||[]).slice(0,1500)){
+  if(/^https?:\/\//i.test(a.url))add(a.url,Number.isInteger(a.line)?a.line:-1,a.label);
+ }
+ for(let i=0;i<lines.length;i++){
+  const line=lines[i];
+  for(const m of line.matchAll(/(?:https?:\/\/|www\.)[^\s<>"'`]+|(?:[a-z0-9-]+\.)+[a-z]{2,}\/[^\s<>"'`]+/gi)){
+   let raw=m[0];
+   if(!/^https?:\/\/|^www\./i.test(raw)){
+    const u=clean(raw);if(!u||!hosts.some(d=>matches(new URL(u).hostname,d)))continue;
+   }
+   raw=raw.replace(/[.,;]+$/,"");
+   while(raw.endsWith(")")&&(raw.match(/\)/g)||[]).length>(raw.match(/\(/g)||[]).length)raw=raw.slice(0,-1);
+   add(raw,i);
+  }
+  const p=line.match(/(?:^|[\s;|])((?:(?:zip|rar|7z|archive|extract(?:ion)?|arch[ií]v|rozbalenie|download|access|pr[ií]stup(?:ov[ýy])?|stiahnutie)\s+)?(?:heslo|password|pass|pwd|pw|pin|k[oó]d|code)(?:\s+(?:na|k|ku|for|to)\s+[\p{L}\d]+){0,3})\s*[:=]\s*(.+)$/iu);
+  if(!p||passwords.length>=300||/\b(?:otp|2fa|mfa|login|verification|overovac|prihlas)/i.test(line))continue;
+  const key=p[1].toLowerCase(),raw=p[2].trim();
+  if(!raw||raw.length>200||/https?:\/\//i.test(raw))continue;
+  const value=raw.match(/^"([^"]+)"$|^'([^']+)'$/)?.slice(1).find(x=>x!==undefined)??raw;
+  const kind=/(?:zip|rar|7z|archive|extract|arch[ií]v|rozbal)/i.test(key)?"archive":/(?:pin|access|download|pr[ií]stup|stiahnu)/i.test(key)?"access":"unknown";
+  passwords.push({value,kind,line:i});
+ }
+ const list=[...links.values()];
+ for(const p of passwords){
+  const same=list.filter(l=>l.line===p.line),nearby=list.filter(l=>l.line>=0&&Math.abs(l.line-p.line)<=3);
+  p.urls=(same.length===1?same:nearby.length===1?nearby:[]).map(l=>l.url);
+  p.selected=p.kind==="archive";
+  delete p.line;
+ }
+ return {links:list.map(({line,...l})=>({...l,selected:l.type!=="Unknown"})),passwords};
+}
+export function buildJobs(state,auto=false){
+ return state.links.filter(l=>l.selected&&!l.exported).map(l=>{
+  const ps=state.passwords.filter(p=>p.selected&&p.kind!=="unknown"&&p.urls.includes(l.url));
+  const pins=[...new Set(ps.filter(p=>p.kind==="access").map(p=>p.value))];
+  if(pins.length>1)throw Error("Multiple access passwords for one link; choose one.");
+  const archive=[...new Set(ps.filter(p=>p.kind==="archive").map(p=>p.value))];
+  return {text:l.url,enabled:"TRUE",autoConfirm:auto?"TRUE":"FALSE",autoStart:auto?"TRUE":"FALSE",extractAfterDownload:"TRUE",...(pins.length?{downloadPassword:pins[0]}:{}),...(archive.length?{extractPasswords:archive}:{})};
+ });
+}
