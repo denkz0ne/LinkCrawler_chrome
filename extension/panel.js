@@ -24,7 +24,7 @@ function render(){
  $("usefulCount").textContent=useful;$("selectedCount").textContent=selected;$("passCount").textContent=state.passwords.length;
  $("filter").options[0].textContent="Useful ("+useful+")";$("filter").options[1].textContent="Selected ("+selected+")";$("filter").options[2].textContent="Other ("+other+")";$("filter").options[3].textContent="All ("+state.links.length+")";$("filter").options[4].textContent="Exported ("+exported+")";
  $("passwordSummary").textContent=state.passwords.length+" found";
- $("captureSummary").textContent=state.links.length+" collected · "+other+" other links"+(state.limitReached?" · Session capacity reached; clear or export before continuing.":"");
+ $("captureSummary").textContent=state.links.length+" collected · "+other+" other links"+(state.limitReached?" · Capture limit reached; some links may be missing. Split the source or clear the basket after exporting.":"");
  $("catalogStatus").textContent=state.catalogStatus||"Not synced";
  $("disableCatalog").disabled=!state.catalogEnabled;
  $("exportStatus").textContent=state.exportStatus?.message||"";$("exportStatus").dataset.state=state.exportStatus?.state||"";
