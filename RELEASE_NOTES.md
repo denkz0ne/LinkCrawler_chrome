@@ -1,8 +1,5 @@
-# LinkCrawler v0.1.3-alpha
+# LinkCrawler v0.1.4-alpha
 
-- Provider-independent candidate classification: opaque identifiers, query/hash shares, download context and offline Outlook Safe Links decoding.
-- Optional localhost-only JD2 plugin catalog sync via documented /plugins/getAllPluginRegex, domain and literal alias hints, cached fallback and automatic refresh on Start after opt-in. No collected links/passwords sent during sync; no remote Java regex execution.
-- Scan accessible frames and detect downloadable anchors; report bounded capture truncation instead of hiding it. Search also reveals hidden links, with compact useful-first default UI.
-- Regression tests for unknown hosts, redirect decoding, duplicate promotion and mocked catalog import.
+Fix the recurring invalid .crawljob filename and destination by removing Chrome Downloads API from export. Choose the exact JD2 Folder Watch directory in the footer. The local File System Access API writes a uniquely named .crawljob file directly to the chosen folder, and the extension remembers the folder handle in IndexedDB. No download manager, file naming override or download location is involved. A failed write retains selection and attempts cleanup.
 
-JD2 catalog endpoint must be tested with the user's local installation; catalog domains are hints, not proof of working downloads. Folder Watch export is unchanged. Closed or inaccessible content and some browser restrictions still limit capture.
+If the side panel cannot open a directory picker, use Open full page. Chrome may require renewed folder authorization or reject some locations. The directory must match JD2's own Folder Watch setting. Direct write is not acknowledgment from JD2. Tests use synthetic payloads and mocked filesystem handles; live Windows Chrome/JD2 verification pending. Link discovery and catalog sync unchanged.
