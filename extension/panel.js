@@ -40,7 +40,7 @@ function render(){
    const label=l.label&&l.label!==l.url?l.label:url.pathname.split("/").filter(Boolean).at(-1)||host;
    const title=node("div",label,"link-title");title.title=l.url;
    const address=node("div",l.url,"url");address.title=l.url;
-   const meta=node("div",undefined,"meta");meta.append(node("span",l.type+(l.exported?" · exported":""),"tag"));
+   const meta=node("div",undefined,"meta");meta.append(node("span",(l.type==="Candidate"?"Possible download":l.type)+(l.exported?" · exported":""),"tag"));
    const count=state.passwords.filter(p=>p.urls.includes(l.url)&&p.selected).length;
    if(count)meta.append(node("span","🔑 "+count,"tag"));
    const source=node("span",l.sources[0]||"","muted");source.title=l.sources.join(" / ");meta.append(source);
