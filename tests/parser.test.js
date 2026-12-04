@@ -29,3 +29,19 @@ test("provider navigation stays unselected",()=>{
  const r=parse({text:"https://drive.google.com/drive/u/0/my-drive\nhttps://drive.google.com/drive/folders/ABC\nhttps://www.dropbox.com/\nhttps://www.dropbox.com/scl/fi/ABC/file?rlkey=x\nhttps://wetransfer.com/about"});
  assert.deepEqual(r.links.map(l=>l.selected),[false,true,false,true,false]);
 });
+
+test("Webshare hash routes, legacy MEGA and bare URLs",()=>{
+ const r=parse({text:"https://webshare.cz/#/file/ABC/ukazka\nwebshare.cz/file/DEF/ukazka\nhttps://webshare.cz/\nhttps://mega.nz/#!ABC!KEY\nhttps://fastshare.cz/1234/sample"});
+ assert.deepEqual(r.links.map(l=>l.type),["Share","Share","Unknown","Share","Share"]);
+ assert.equal(r.links[0].url,"https://webshare.cz/#/file/ABC/ukazka");
+});
+test("new services surfaced but not selected",()=>{
+ const r=parse({text:"example.net/share/ABC\nhttps://example.net/contact\nhttps://example.net/portal?file_id=123\nexample.net/archive.zip",anchors:[{url:"https://example.net/token/ABC",label:"Download"}]});
+ assert.deepEqual(r.links.map(l=>l.type),["Candidate","Candidate","Unknown","Candidate","File"]);
+ assert.deepEqual(r.links.map(l=>l.selected),[false,false,false,false,true]);
+});
+test("known useful links survive noisy batch",()=>{
+ const anchors=Array.from({length:3000},(_,i)=>({url:"https://example.net/nav/"+i}));
+ const r=parse({anchors,text:"https://webshare.cz/#/file/ABC/ukazka"});
+ assert.equal(r.links.length,3000);assert.ok(r.links.some(l=>l.type==="Share"));
+});
