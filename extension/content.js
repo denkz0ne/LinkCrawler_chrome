@@ -7,13 +7,13 @@
   clearTimeout(timer);clearTimeout(deadline);timer=deadline=null;
   if(!observer||!document.body||document.visibilityState!=="visible")return;
   const text=document.body.innerText.slice(0,250000),lines=text.split(/\r?\n/);
-  const anchors=[{url:location.href,label:"Current page",line:-1}],seen=new Set([location.href]);
+  const anchors=window===window.top?[{url:location.href,label:"Current page",line:-1}]:[],seen=new Set(anchors.map(a=>a.url));
   for(const a of document.querySelectorAll("a[href], [data-url], [data-href]")){
    if(anchors.length>=3000)break;if(!visible(a)||a.closest("input,textarea,[contenteditable=true]"))continue;
    const raw=a.getAttribute("href")||a.getAttribute("data-url")||a.getAttribute("data-href");
    try{
     const url=new URL(raw,document.baseURI).href;if(!/^https?:\/\//i.test(url)||seen.has(url))continue;seen.add(url);
-    const label=(a.innerText||"").trim().slice(0,200);let line=-1;
+    const label=(a.innerText||a.getAttribute("aria-label")||a.getAttribute("title")||(a.hasAttribute("download")?"Download":"")).trim().slice(0,200);let line=-1;
     if(label){const hits=lines.reduce((acc,l,i)=>{if(l.includes(label)&&acc.length<2)acc.push(i);return acc;},[]);if(hits.length===1)line=hits[0];}
     anchors.push({url,label,line});
    }catch{}
