@@ -6,10 +6,10 @@
  function scan(){
   clearTimeout(timer);clearTimeout(deadline);timer=deadline=null;
   if(!observer||!document.body||document.visibilityState!=="visible")return;
-  const text=document.body.innerText.slice(0,250000),lines=text.split(/\r?\n/);
+  const fullText=document.body.innerText,text=fullText.slice(0,250000),lines=text.split(/\r?\n/);let truncated=fullText.length>250000;
   const anchors=window===window.top?[{url:location.href,label:"Current page",line:-1}]:[],seen=new Set(anchors.map(a=>a.url));
   for(const a of document.querySelectorAll("a[href], [data-url], [data-href]")){
-   if(anchors.length>=3000)break;if(!visible(a)||a.closest("input,textarea,[contenteditable=true]"))continue;
+   if(anchors.length>=3000){truncated=true;break;}if(!visible(a)||a.closest("input,textarea,[contenteditable=true]"))continue;
    const raw=a.getAttribute("href")||a.getAttribute("data-url")||a.getAttribute("data-href");
    try{
     const url=new URL(raw,document.baseURI).href;if(!/^https?:\/\//i.test(url)||seen.has(url))continue;seen.add(url);
@@ -18,7 +18,7 @@
     anchors.push({url,label,line});
    }catch{}
   }
-  const payload={text,anchors},key=JSON.stringify(payload);if(key===last)return;last=key;
+  const payload={text,anchors,truncated},key=JSON.stringify(payload);if(key===last)return;last=key;
   chrome.runtime.sendMessage({type:"capture",epoch,payload}).catch(()=>stop());
  }
  const schedule=()=>{clearTimeout(timer);timer=setTimeout(scan,400);if(deadline==null)deadline=setTimeout(scan,1600);};
