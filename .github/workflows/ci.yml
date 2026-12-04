@@ -27,8 +27,8 @@ jobs:
       - run: |
           for f in extension/*.js; do node --check "$f"; done
           node -e "JSON.parse(require('fs').readFileSync('extension/manifest.json'))"
-      - run: cd extension && zip -r ../LinkCrawler-0.1.1.zip .
+      - run: cd extension && zip -r ../LinkCrawler-0.1.2.zip .
       - uses: actions/upload-artifact@v4
         with:
-          name: LinkCrawler-0.1.1
-          path: LinkCrawler-0.1.1.zip
+          name: LinkCrawler-0.1.2
+          path: LinkCrawler-0.1.2.zip
