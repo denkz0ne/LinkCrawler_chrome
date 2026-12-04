@@ -1,7 +1,7 @@
 const hosts=["drive.google.com","docs.google.com","dropbox.com","dropboxusercontent.com","1drv.ms","onedrive.live.com","sharepoint.com","we.tl","wetransfer.com","swisstransfer.com","transfernow.net","mega.nz","mega.co.nz","mediafire.com","uschovna.cz","uloz.to","ulozto.cz","stiahni.to","sendspace.com","filemail.com","pixeldrain.com","gofile.io","webshare.cz","fastshare.cz","fastshare.cloud","sdilej.cz","datoid.cz","datoid.sk","prehraj.to","turbobit.net","rapidgator.net","nitroflare.com","katfile.com","filefactory.com","uploadgig.com","1fichier.com","4shared.com","krakenfiles.com","workupload.com","sendgb.com","fromsmash.com","terabox.com","easyupload.io","transfer.it","wormhole.app","pcloud.com","u.pcloud.link","box.com","send.tresorit.com","k00.fr","files.fm","filetransfer.io","uploadnow.io"];
 const matches=(h,d)=>h===d||h.endsWith("."+d);
 const navigation=/^\/(?:about|help|support|pricing|features|blog|legal|account|settings|signup|register|home|search|contact|faq|careers|business|enterprise|download)(?:\/)?$/i;
-export function classify(url,rules={},label=""){
+export function classify(url,rules={},label="",context=""){
  const u=new URL(url),h=u.hostname.toLowerCase(),p=u.pathname;
  if((rules.block||[]).some(d=>matches(h,d)))return null;
  if((rules.allow||[]).some(d=>matches(h,d)))return "Share";
@@ -15,7 +15,7 @@ export function classify(url,rules={},label=""){
   const route=p+u.hash;
   const explicit=/\/(?:share|shares|download|downloads|file|files|transfer|folder|folders|public|s|d|f)\/[^/?#]+/i.test(route);
   const query=[...u.searchParams.keys()].some(k=>/^(?:download|file_id|fileid|shareid|share_id|transferid)$/i.test(k));
-  const named=/(?:\bdownload\b|\bstiahnuť\b|\bstáhnout\b|\bpodklady\b|\bprevziať\b|\bstahovanie\b)/iu.test(label);
+  const named=/(?:download|stiahnuť|stáhnout|podklady|prevziať|stahovanie|stiahnutie|stahuj|stáhnout|stiahni|herunterladen|pobierz|telecharger|télécharger)/iu.test(label+" "+context);
   const catalog=(rules.jdHosts||[]).some(d=>matches(h,d));
   const nontrivial=p!=="/"||!!u.search||!!u.hash;
   const token=p.split("/").filter(Boolean).some(seg=>/^[a-z0-9_-]{8,}$/i.test(seg)&&/[a-z]/i.test(seg)&&/\d/.test(seg));
@@ -47,9 +47,9 @@ function clean(raw){
 export function parse(input,rules={}){
  const links=new Map(),passwords=[];
  const lines=String(input.text||"").slice(0,250000).split(/\r?\n/);
- function add(raw,line,label=""){
+ function add(raw,line,label="",context=""){
   const url=clean(raw);if(!url)return;
-  const type=classify(url,rules,label);if(!type)return;
+  const type=classify(url,rules,label,context);if(!type)return;
   if(!links.has(url)){if(links.size>=3000){if(type==="Unknown")return;const old=[...links].find(([,v])=>v.type==="Unknown");if(!old)return;links.delete(old[0]);}links.set(url,{url,type,label:String(label).slice(0,200),line});}
   else {const prev=links.get(url);if(prev.line<0&&line>=0)prev.line=line;if(prev.type==="Unknown"&&type!=="Unknown"){prev.type=type;if(label)prev.label=String(label).slice(0,200);}}
  }
@@ -66,7 +66,7 @@ export function parse(input,rules={}){
    }
    raw=raw.replace(/[.,;]+$/,"");
    while(raw.endsWith(")")&&(raw.match(/\)/g)||[]).length>(raw.match(/\(/g)||[]).length)raw=raw.slice(0,-1);
-   add(raw,i);
+   add(raw,i,"",line.slice(Math.max(0,m.index-120),m.index+raw.length+120));
   }
   const p=line.match(/(?:^|[\s;|])((?:(?:zip|rar|7z|archive|extract(?:ion)?|arch[ií]v|rozbalenie|download|access|pr[ií]stup(?:ov[ýy])?|stiahnutie)\s+)?(?:heslo|password|pass|pwd|pw|pin|k[oó]d|code)(?:\s+(?:na|k|ku|for|to)\s+[\p{L}\d]+){0,3})\s*[:=]\s*(.+)$/iu);
   if(!p||passwords.length>=300||/\b(?:otp|2fa|mfa|login|verification|overovac|prihlas)/i.test(line))continue;
