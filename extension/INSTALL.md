@@ -1,4 +1,4 @@
-# LinkCrawler v0.1.1 — alpha
+# LinkCrawler v0.1.2 — alpha
 
 1. Download the repository ZIP and extract it.
 2. Open chrome://extensions, enable Developer mode, click Load unpacked and select the extension directory.
@@ -11,4 +11,4 @@ Folder Watch supports per-job downloadPassword and extractPasswords. This alpha 
 Known alpha limits: top-level active tab only; full visible text snapshot on debounced DOM changes (incremental optimization later); heuristic password association; some links in iframes or inaccessible DOM not collected; clipboard polling can miss rapid changes or fail when unfocused; no live Windows/JD2 integration validation yet. Website rules affect future scans only. Browser restart clears temporary basket. No actual provider download verification. Use synthetic data for smoke tests first.
 
 ## Export troubleshooting
-Version 0.1.1 uses binary MIME instead of application/json to avoid the unwanted JSON suffix. A completed export is checked for its actual LinkCrawler/batch-*.crawljob filename. Chrome download policies or other extensions may still force a dialog or rename; disable "Ask where to save each file before downloading" in chrome://settings/downloads if necessary. Check the displayed full destination against the JD2 watched folder. Failed exports remain selected for retry. The Useful filter shows known share/download candidates only; Other links remain accessible.
+Version 0.1.2 uses binary MIME instead of application/json to avoid the unwanted JSON suffix. A completed export is checked for its actual LinkCrawler/batch-*.crawljob filename. Chrome download policies or other extensions may still force a dialog or rename; disable "Ask where to save each file before downloading" in chrome://settings/downloads if necessary. Check the displayed full destination against the JD2 watched folder. Failed exports remain selected for retry. The Useful filter shows known share/download candidates only; Other links remain accessible.
