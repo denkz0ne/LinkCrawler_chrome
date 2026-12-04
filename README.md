@@ -2,7 +2,7 @@
 
 Local Chrome extension for collecting download/share links and archive passwords from web pages and the Windows clipboard, then sending a user-selected batch to JDownloader 2 (JD2).
 
-**Status:** v0.1.0 alpha source available; live Windows/Chrome and JD2 verification pending.
+**Status:** v0.1.1 alpha source available; live Windows/Chrome and JD2 verification pending.
 
 ## Install the alpha
 
