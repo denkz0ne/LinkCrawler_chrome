@@ -1,6 +1,6 @@
 import {fetchCatalog} from "./catalog.js";
 import {parse,classify,buildJobs} from "./parser.js";
-import {jobDownloadOptions,validJobPath} from "./export.js";
+import {getFolder,writeJob} from "./folder.js";
 const KEY="basket";
 const fresh=()=>({active:false,web:true,clipboard:true,epoch:0,tab:null,links:[],passwords:[],duplicates:0,exportStatus:null,clipboardHealth:"Off",webHealth:"Off",rules:{allow:[],block:[],jdHosts:[]},catalogEnabled:false,catalogStatus:"Not synced"});
 async function load(){return (await chrome.storage.session.get(KEY))[KEY]||fresh();}
@@ -16,7 +16,7 @@ async function save(s){await chrome.storage.session.set({[KEY]:s});await chrome.
 let queue=Promise.resolve();
 function enqueue(fn){const p=queue.then(fn);queue=p.catch(()=>{});return p;}
 const origin=chrome.runtime.getURL("");
-function isPanel(sender){return sender.url===origin+"panel.html"&&!sender.tab;}
+function isPanel(sender){return sender.url===origin+"panel.html"&&sender.id===chrome.runtime.id;}
 function isOffscreen(sender){return sender.url===origin+"offscreen.html"&&!sender.tab;}
 async function disconnect(tab){if(tab!==null)try{await chrome.tabs.sendMessage(tab,{type:"stop"});}catch{}}
 async function syncWeb(s){
@@ -110,36 +110,23 @@ async function handle(m,sender){
    if(!jobs.length)throw Error("Select at least one link.");
    const json=JSON.stringify(jobs,null,2);
    if(json.length>500000)throw Error("Batch too large; split the selection.");
-   if(s.exportStatus?.state==="pending")throw Error("A previous export is still pending. Check Chrome downloads.");
-   const id=await chrome.downloads.download(jobDownloadOptions(json));
    const urls=jobs.map(j=>j.text);
-   s.exportStatus={state:"pending",id,count:urls.length,message:"Writing .crawljob…"};
-   await chrome.storage.session.set({["job"+id]:urls});
-   const [d]=await chrome.downloads.search({id});
-   if(d&&["complete","interrupted"].includes(d.state))await finishExport(s,id,urls,d);
-   await save(s);return {id,count:jobs.length};
+   try{
+    const folder=await getFolder();
+    const result=await writeJob(folder,json);
+    markExported(s,urls);
+    s.exportStatus={state:"complete",count:urls.length,message:"Saved "+result.filename+" in "+result.folder+" — check JD2."};
+    await save(s);return {count:urls.length,...result};
+   }catch(e){
+    s.exportStatus={state:"failed",count:urls.length,message:"Folder export failed: "+(e.message||e)+". Links kept for retry."};
+    await save(s);throw e;
+   }
   }
   default:return;
  }
  await save(s);return s;
 }
 function markExported(s,urls){for(const l of s.links)if(urls.includes(l.url)){l.exported=true;l.selected=false;}}
-async function finishExport(s,id,urls,d){
- const correct=d?.state==="complete"&&validJobPath(d.filename);
- if(correct)markExported(s,urls);
- s.exportStatus={state:correct?"complete":"failed",id,count:urls.length,message:correct?
-   "Job saved to "+d.filename+" — check JD2.":
-   d?.state==="interrupted"?"Export interrupted. Check Chrome downloads; links kept.":
-   "Unexpected destination or extension: "+(d?.filename||"unknown")+". Links kept for retry."};
- await chrome.storage.session.remove("job"+id);
-}
-chrome.downloads.onChanged.addListener(d=>{
- if(!d.state||!["complete","interrupted"].includes(d.state.current))return;
- enqueue(async()=>{const key="job"+d.id,urls=(await chrome.storage.session.get(key))[key];if(!urls)return;
- const s=await load(),[item]=await chrome.downloads.search({id:d.id});
- await finishExport(s,d.id,urls,item||{state:d.state.current});await save(s);
- });
-});
 chrome.runtime.onMessage.addListener((m,sender,reply)=>{
  if(m.target==="offscreen")return false;
  enqueue(()=>handle(m,sender)).then(data=>reply({ok:true,data}),e=>reply({ok:false,error:String(e.message||e)}));return true;

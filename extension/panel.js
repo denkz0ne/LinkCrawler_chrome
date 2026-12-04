@@ -1,9 +1,24 @@
+import {getFolder,setFolder,forgetFolder} from "./folder.js";
 const $=id=>document.getElementById(id);
-let state=null,busy=false,rulesLoaded=false;
+let state=null,busy=false,rulesLoaded=false,folder=null;
 async function send(type,extra={}){
  const r=await chrome.runtime.sendMessage({type,...extra});
  if(!r?.ok)throw Error(r?.error||"Extension unavailable");
  return r.data;
+}
+function folderLabel(){
+ $("watchFolder").textContent=folder?"Folder: "+folder.name:"No Folder Watch directory selected";
+ $("forgetFolder").disabled=!folder||busy;$("chooseFolder").disabled=busy;
+}
+async function pickFolder(){
+ if(typeof window.showDirectoryPicker!=="function")throw Error("Folder picker unavailable. Open full page and choose the folder there.");
+ const picked=await window.showDirectoryPicker({mode:"readwrite",id:"jd2-watch-folder"});
+ await setFolder(picked);folder=picked;folderLabel();
+}
+async function ensureFolder(){
+ if(!folder){await pickFolder();return;}
+ // Called directly from a click, before other async operations.
+ if(await folder.requestPermission({mode:"readwrite"})!=="granted")throw Error("Folder permission denied. Choose folder or grant access.");
 }
 function notice(text){$("notice").textContent=text;}
 function run(fn){return async()=>{try{await fn();}catch(e){notice(e.message||String(e));}};}
@@ -85,14 +100,18 @@ $("copyPasswords").onclick=run(async()=>{
  if(state.active&&state.clipboard)throw Error("Stop the clipboard watcher before copying passwords.");
  await navigator.clipboard.writeText(values.join("\n"));notice("Copied for manual JD2 archive-password import.");
 });
+$("chooseFolder").onclick=run(async()=>{await pickFolder();notice("Folder selected. Check that JD2 watches the same directory.");});
+$("forgetFolder").onclick=run(async()=>{await forgetFolder();folder=null;folderLabel();});
+$("fullPage").onclick=run(()=>chrome.tabs.create({url:chrome.runtime.getURL("panel.html")}));
 $("export").onclick=run(async()=>{
- if(busy)return;busy=true;render();
+ if(busy)return;busy=true;render();folderLabel();
  try{
+  await ensureFolder();
   const selected=new Set(state.links.filter(l=>l.selected&&!l.exported).map(l=>l.url));
   const pending=state.passwords.filter(p=>p.selected&&(p.kind==="unknown"||!p.urls.some(u=>selected.has(u))));
   if(pending.length&&!confirm("Some selected passwords are unknown or not assigned to a selected link. They will remain in the basket and will not be exported. Continue?"))return;
   const r=await send("export",{auto:$("auto").checked});notice("");
- }finally{busy=false;render();}
+ }finally{busy=false;render();folderLabel();}
 });
 chrome.storage.onChanged.addListener((changes,area)=>{if(area==="session"&&changes.basket?.newValue){state=changes.basket.newValue;render();}});
-try{state=await send("get");render();}catch(e){notice(e.message);}
+try{folder=await getFolder();folderLabel();state=await send("get");render();}catch(e){notice(e.message);}
