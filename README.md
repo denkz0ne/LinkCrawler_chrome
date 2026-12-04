@@ -2,11 +2,11 @@
 
 Local Chrome extension for collecting download/share links and archive passwords from web pages and the Windows clipboard, then sending a user-selected batch to JDownloader 2 (JD2).
 
-**Status:** v0.1.3 alpha source available; live Windows/Chrome and JD2 verification pending.
+**Status:** v0.1.4 alpha source available; live Windows/Chrome and JD2 verification pending.
 
 ## Install the alpha
 
-Download the repository ZIP, extract it, then load the `extension/` folder via Chrome Developer mode → Load unpacked. See [installation and JD2 setup](extension/INSTALL.md). The current transport is Folder Watch (.crawljob); direct global password DB insertion is not yet implemented. Use the manual archive-password copy fallback. Run `npm test` for parser tests.
+Download the repository ZIP, extract it, then load the `extension/` folder via Chrome Developer mode → Load unpacked. See [installation and JD2 setup](extension/INSTALL.md). The current transport is Folder Watch (.crawljob), written directly into the user's selected directory rather than the Chrome Downloads manager; direct global password DB insertion is not yet implemented. Use the manual archive-password copy fallback. Run `npm test` for parser tests.
 
 ## Workflow
 
