@@ -4,6 +4,17 @@ export function catalogDomains(payload){
  if(!data||typeof data!=="object"||Array.isArray(data))throw Error("Unexpected JD2 catalog response");
  const domains=Object.entries(data).filter(([key,patterns])=>Array.isArray(patterns)&&patterns.some(p=>typeof p==="string")&&/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,63}$/i.test(key)).map(([key])=>key.toLowerCase());
  if(!domains.length)throw Error("JD2 returned no recognized plugin domains");
+ // Aliases can appear as literal escaped domain names in Java patterns.
+ // Extract them as hints only; never execute externally supplied regexes.
+ for(const patterns of Object.values(data)){
+  if(!Array.isArray(patterns))continue;
+  for(const p of patterns){
+   if(typeof p!=="string"||p.length>20000)continue;
+   for(const hit of p.matchAll(/(?:[a-z0-9][a-z0-9-]*\\\.)+[a-z]{2,63}(?![a-z0-9-])/gi)){
+    domains.push(hit[0].replaceAll("\\.","." ).toLowerCase());
+   }
+  }
+ }
  return [...new Set(domains)].sort().slice(0,10000);
 }
 export async function fetchCatalog(fetcher=fetch){
