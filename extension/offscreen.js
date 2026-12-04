@@ -19,13 +19,13 @@ async function read(){
 }
 function payload({text,html}){
  const t=document.createElement("template");t.innerHTML=html.slice(0,500000);
- const anchors=[];const lines=text.split(/\r?\n/);
+ const anchors=[];const lines=text.slice(0,250000).split(/\r?\n/);let truncated=text.length>250000||html.length>500000;
  for(const a of t.content.querySelectorAll("a[href]")){
-  if(anchors.length>=3000)break;const url=a.getAttribute("href");if(!/^https?:\/\//i.test(url))continue;
+  if(anchors.length>=3000){truncated=true;break;}const url=a.getAttribute("href");if(!/^https?:\/\//i.test(url))continue;
   const label=(a.textContent||a.getAttribute("aria-label")||a.getAttribute("title")||(a.hasAttribute("download")?"Download":"")).trim().slice(0,200),hits=label?lines.map((l,i)=>l.includes(label)?i:-1).filter(i=>i>=0):[];
   anchors.push({url,label,line:hits.length===1?hits[0]:-1});
  }
- return {text:text.slice(0,250000),anchors};
+ return {text:text.slice(0,250000),anchors,truncated};
 }
 async function tick(){
  if(reading||timer===null)return;reading=true;const e=epoch;
