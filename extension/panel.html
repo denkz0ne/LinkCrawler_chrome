@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LinkCrawler</title><link rel="stylesheet" href="panel.css"></head>
+<body><header><div class="brand"><strong>LinkCrawler</strong><small>v0.1.0 · local collector</small></div><button id="toggle" class="primary">Start</button></header>
+<section class="controls"><label><input id="web" type="checkbox" checked> Page crawler</label><label><input id="clip" type="checkbox" checked> Clipboard watcher</label><p id="health" class="muted"></p><button id="grant">Allow website access</button></section>
+<div class="stats" id="stats"></div>
+<details><summary>Manual paste</summary><textarea id="paste" rows="4" placeholder="Paste text with links and passwords"></textarea><button id="parse">Collect text</button></details>
+<section><div class="heading"><h2>Links</h2><button id="clear" class="subtle">Clear basket</button></div><input id="search" type="search" placeholder="Filter URLs, service, source"><div class="bar"><button id="all">Select visible</button><button id="none">Unselect visible</button><select id="filter"><option value="all">All</option><option value="selected">Selected</option><option value="unknown">Unknown</option><option value="exported">Exported</option></select></div><div id="links"></div></section>
+<section><div class="heading"><h2>Passwords &amp; PINs</h2><label><input id="reveal" type="checkbox"> Reveal</label></div><p class="muted">Access PINs require explicit selection and a link. Archive passwords can be attached to selected links or copied for manual import into JD2.</p><div id="passwords"></div><button id="copyPasswords">Copy selected archive passwords</button></section>
+<details><summary>Domain rules</summary><label>Always classify as share (one domain per line)<textarea id="allow" rows="3"></textarea></label><label>Ignore domains<textarea id="block" rows="3"></textarea></label><button id="rules">Save rules</button></details>
+<footer><label><input type="checkbox" id="auto"> Start downloads automatically</label><button id="export" class="primary">Export to JD2</button><p class="muted">Folder Watch: Downloads/LinkCrawler. Exported ≠ accepted by JD2.</p><div id="notice" role="status" aria-live="polite"></div></footer>
+<script type="module" src="panel.js"></script></body></html>
