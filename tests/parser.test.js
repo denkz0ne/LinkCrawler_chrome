@@ -1,0 +1,26 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {parse,buildJobs} from "../extension/parser.js";
+test("dedup, share and exact keys",()=>{
+ const r=parse({text:"https://mega.nz/file/a#KEY\nhttps://mega.nz/file/a#KEY\nhttps://example.com/a.zip?token=AbC\nwe.tl/t-test"});
+ assert.equal(r.links.length,3);assert.equal(r.links[0].url,"https://mega.nz/file/a#KEY");assert.equal(r.links[1].url,"https://example.com/a.zip?token=AbC");
+});
+test("HTML anchor and unknown",()=>{
+ const r=parse({anchors:[{url:"https://we.tl/t-a",label:"Download"},{url:"https://example.com/about"}],text:""});
+ assert.equal(r.links[0].selected,true);assert.equal(r.links[1].selected,false);
+});
+test("PIN and archive",()=>{
+ const r=parse({text:'https://we.tl/t-a\nPIN: 0042\nZIP heslo: "A b!#"'});assert.equal(r.passwords.length,2);
+ assert.equal(r.passwords[0].value,"0042");assert.equal(r.passwords[0].kind,"access");assert.equal(r.passwords[0].selected,false);
+ assert.equal(r.passwords[1].value,"A b!#");r.passwords[0].selected=true;
+ const j=buildJobs(r)[0];assert.equal(j.downloadPassword,"0042");assert.deepEqual(j.extractPasswords,["A b!#"]);assert.equal(j.autoStart,"FALSE");
+});
+test("do not assign ambiguous PIN",()=>{
+ const r=parse({text:"https://we.tl/t-a\nhttps://we.tl/t-b\nPIN: 22"});assert.deepEqual(r.passwords[0].urls,[]);
+});
+test("excluded and unsafe URLs",()=>{
+ const r=parse({anchors:[{url:"javascript:alert(1)"},{url:"https://user:pass@example.com/a.zip"},{url:"https://facebook.com/foo"}],text:""});assert.equal(r.links.length,0);
+});
+test("unknown password is not exported",()=>{
+ const r=parse({text:"https://we.tl/t-a\nheslo: abc"});r.passwords[0].selected=true;assert.equal(buildJobs(r)[0].downloadPassword,undefined);
+});
