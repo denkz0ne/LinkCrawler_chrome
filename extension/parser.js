@@ -1,5 +1,12 @@
 const hosts=["drive.google.com","docs.google.com","dropbox.com","dropboxusercontent.com","1drv.ms","onedrive.live.com","sharepoint.com","we.tl","wetransfer.com","swisstransfer.com","transfernow.net","mega.nz","mega.co.nz","mediafire.com","uschovna.cz","uloz.to","ulozto.cz","stiahni.to","sendspace.com","filemail.com","pixeldrain.com","gofile.io","webshare.cz","fastshare.cz","fastshare.cloud","sdilej.cz","datoid.cz","datoid.sk","prehraj.to","turbobit.net","rapidgator.net","nitroflare.com","katfile.com","filefactory.com","uploadgig.com","1fichier.com","4shared.com","krakenfiles.com","workupload.com","sendgb.com","fromsmash.com","terabox.com","easyupload.io","transfer.it","wormhole.app","pcloud.com","u.pcloud.link","box.com","send.tresorit.com","k00.fr","files.fm","filetransfer.io","uploadnow.io"];
 const matches=(h,d)=>h===d||h.endsWith("."+d);
+const hostSets=new WeakMap();
+function catalogMatch(h,domains){
+ if(!Array.isArray(domains)||!domains.length)return false;
+ let set=hostSets.get(domains);if(!set){set=new Set(domains);hostSets.set(domains,set);}
+ for(let host=h;host;){if(set.has(host))return true;const i=host.indexOf(".");if(i<0)break;host=host.slice(i+1);}
+ return false;
+}
 const navigation=/^\/(?:about|help|support|pricing|features|blog|legal|account|settings|signup|register|home|search|contact|faq|careers|business|enterprise|download)(?:\/)?$/i;
 export function classify(url,rules={},label="",context=""){
  const u=new URL(url),h=u.hostname.toLowerCase(),p=u.pathname;
@@ -16,7 +23,7 @@ export function classify(url,rules={},label="",context=""){
   const explicit=/\/(?:share|shares|download|downloads|file|files|transfer|folder|folders|public|s|d|f)\/[^/?#]+/i.test(route);
   const query=[...u.searchParams.keys()].some(k=>/^(?:download|file_id|fileid|shareid|share_id|transferid)$/i.test(k));
   const named=/(?:download|stiahnuť|stáhnout|podklady|prevziať|stahovanie|stiahnutie|stahuj|stáhnout|stiahni|herunterladen|pobierz|telecharger|télécharger)/iu.test(label+" "+context);
-  const catalog=(rules.jdHosts||[]).some(d=>matches(h,d));
+  const catalog=catalogMatch(h,rules.jdHosts);
   const nontrivial=p!=="/"||!!u.search||!!u.hash;
   const token=p.split("/").filter(Boolean).some(seg=>/^[a-z0-9_-]{8,}$/i.test(seg)&&/[a-z]/i.test(seg)&&/\d/.test(seg));
   const keyQuery=[...u.searchParams.keys()].some(k=>/^(?:id|key|token|code|hash|dl|download|share|file|f|t)$/i.test(k));
@@ -46,11 +53,12 @@ function clean(raw){
 }
 export function parse(input,rules={}){
  const links=new Map(),passwords=[];
+ let truncated=!!input.truncated||String(input.text||"").length>250000||(input.anchors||[]).length>3000;
  const lines=String(input.text||"").slice(0,250000).split(/\r?\n/);
  function add(raw,line,label="",context=""){
   const url=clean(raw);if(!url)return;
   const type=classify(url,rules,label,context);if(!type)return;
-  if(!links.has(url)){if(links.size>=3000){if(type==="Unknown")return;const old=[...links].find(([,v])=>v.type==="Unknown");if(!old)return;links.delete(old[0]);}links.set(url,{url,type,label:String(label).slice(0,200),line});}
+  if(!links.has(url)){if(links.size>=3000){truncated=true;if(type==="Unknown")return;const old=[...links].find(([,v])=>v.type==="Unknown");if(!old)return;links.delete(old[0]);}links.set(url,{url,type,label:String(label).slice(0,200),line});}
   else {const prev=links.get(url);if(prev.line<0&&line>=0)prev.line=line;if(prev.type==="Unknown"&&type!=="Unknown"){prev.type=type;if(label)prev.label=String(label).slice(0,200);}}
  }
  for(const a of (input.anchors||[]).slice(0,3000)){
@@ -83,7 +91,7 @@ export function parse(input,rules={}){
   p.selected=p.kind==="archive";
   delete p.line;
  }
- return {links:list.map(({line,...l})=>({...l,selected:l.type==="Share"||l.type==="File"})),passwords};
+ return {links:list.map(({line,...l})=>({...l,selected:l.type==="Share"||l.type==="File"})),passwords,truncated};
 }
 export function buildJobs(state,auto=false){
  return state.links.filter(l=>l.selected&&!l.exported).map(l=>{
